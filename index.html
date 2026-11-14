@@ -55,8 +55,8 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute
 .pill{display:inline-block;font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;white-space:nowrap;flex:0 0 auto}
 .p-good{background:var(--good-s);color:var(--good)}.p-edge{background:var(--warn-s);color:var(--warn)}.p-red{background:var(--bad-s);color:var(--bad)}
 .p-keep{background:var(--keep-s);color:var(--keep)}.p-gem{background:var(--gem-s);color:var(--gem)}.p-oos{background:var(--tile);color:var(--muted)}
-.sprow{display:grid;grid-template-columns:62px 1fr auto;gap:6px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line)}.sprow:first-child{border-top:0}.sprow small{color:var(--muted)}.sprow b{font-variant-numeric:tabular-nums}.sprow span{font-size:12px;color:var(--muted);text-align:right}
-.camp{padding:8px 0;border-top:1px solid var(--line)}.camp .top{display:flex;justify-content:space-between;gap:8px;font-size:13px}.camp .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.camp .sub{font-size:12px;color:var(--muted)}
+.sprow i{grid-column:1/-1;font-style:normal;font-size:12px;color:var(--muted);margin-top:-2px}.sprow{display:grid;grid-template-columns:62px 1fr auto;gap:6px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line)}.sprow:first-child{border-top:0}.sprow small{color:var(--muted)}.sprow b{font-variant-numeric:tabular-nums}.sprow span{font-size:12px;color:var(--muted);text-align:right}
+.camp{padding:10px 0 4px;border-top:1px solid var(--line)}.camp .sprow{padding:4px 0}.rway{padding:7px 0;border-top:1px solid var(--line)}.rway:first-child{border-top:0}.rway b{font-weight:600}.rway small{display:block;color:var(--muted);font-size:12px}.camp .top{display:flex;justify-content:space-between;gap:8px;font-size:13px}.camp .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.camp .sub{font-size:12px;color:var(--muted)}
 .hb{display:flex;align-items:flex-end;gap:2px;height:84px;margin:8px 0 2px}.hb div{flex:1;display:flex;flex-direction:column-reverse;border-radius:3px 3px 0 0;overflow:hidden;min-height:1px;background:var(--line)}.hb i{display:block;background:var(--accent)}.hb i.e{background:var(--gem)}.hb div.dead{outline:2px solid var(--bad);outline-offset:-2px}
 .hx{display:flex;gap:2px;font-size:9px;color:var(--muted)}.hx span{flex:1;text-align:center}
 .tipsec{display:flex;align-items:center;gap:6px;width:calc(100% - 4px);background:none;border:0;padding:0;font-family:inherit;text-align:left;cursor:pointer}.tipsec .go{margin-left:auto;color:var(--muted);font-size:18px}
@@ -184,7 +184,7 @@ html.panel .app{padding-left:8px;padding-right:8px}html.panel nav button{font-si
 <script>
 // «Кабинет WB» на GitHub Pages. В этом файле нет ни ключей, ни данных магазина:
 // данные страница берёт у бота (Apps Script, ?p=data), вход — подпись Telegram, подпись ссылки или ключ расширения.
-var PAGE_VER='1.13.1 · 13.11.2026';
+var PAGE_VER='1.14.1 · 15.11.2026';
 var TG=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)?Telegram.WebApp:null;
 var D=null,CACHE={},PEND={},MODE='fetch',SEQ=0,ERR='';
 var V={red:['🔴','Сливают','p-red'],keep:['🛡','Не трогать','p-keep'],edge:['🟡','На грани','p-edge'],good:['🟢','Работают','p-good'],wait:['⏳','Мало данных','p-wait']};
@@ -259,7 +259,7 @@ if(TG){
 }
 
 // ---- загрузка данных у бота ----
-function dataUrl(d){return EXEC+'?p=data&d='+d+'&'+AUTH}
+function dataUrl(d){return EXEC+'?p=data&d='+d+(RTN_NOW?'&rtn=1':'')+'&'+AUTH}
 function viaFetch(d){
   var ctl=window.AbortController?new AbortController():null,timer=setTimeout(function(){if(ctl)ctl.abort()},45000);
   return fetch(dataUrl(d),{cache:'no-store',credentials:'omit',redirect:'follow',referrerPolicy:'no-referrer',signal:ctl?ctl.signal:undefined})
@@ -305,20 +305,22 @@ function okBe(a){return a.be>0&&(a.gem||a.vd==='good'||a.vd==='edge'||a.vd==='ke
 function C(){return D&&D.cent&&!D.cent.err?D.cent:{}}
 function oos(p){var o=C().oos;return !!(o&&o[p.nm])}
 function light(sp,lim){if(!lim)return '';var r=sp/lim;return '<span class="pill '+(r>1?'p-red':r>=0.8?'p-edge':'p-good')+'">'+(r>1?'🔴 ':r>=0.8?'🟡 ':'🟢 ')+Math.round(r*100)+'% лимита</span>'}
-function spRow(l,sp,o,rev){return '<div class="sprow"><small>'+l+'</small><b>'+rub(sp)+'</b><span>'+(o?o+' зак. · '+rub(sp/o)+'/зак.':sp?'0 зак.':'')+(sp&&rev?' · ДРР '+pct(sp/rev):'')+'</span></div>'}
+function zak(n){n=Math.round(n);var a=n%10,b=n%100;return n+' '+(a===1&&b!==11?'заказ':a>=2&&a<=4&&(b<12||b>14)?'заказа':'заказов')}
+// 1.14.1: как в боте 12.11 (просьба G) — Сегодня / Вчера / Месяц: сумма и ДРР
+function spRow(l,sp,o,rev){return '<div class="sprow"><small>'+l+'</small><b>'+rub(sp)+'</b><span>'+(sp?'ДРР '+(rev?pct(sp/rev):'—'):'')+'</span>'+'</div>'}
 function limBar(sp,lim){return lim?'<div class="bar"><i style="width:'+Math.min(100,sp/lim*100)+'%;background:'+(sp>=lim?'var(--bad)':sp>=lim*0.8?'var(--warn)':'var(--good)')+'"></i></div>':''}
 function renderSpend(){
   var c=C().sp;if(!c){$('h-sprows').innerHTML='';$('h-camps').innerHTML='';return false}
   var t=c.tot,L=c.lim.total;$('h-sp-t').textContent='на '+c.time+' · не зависит от периода';
   $('h-spend').innerHTML=tile('Сегодня',rub(t.today),L?'лимит '+rub(L):'',L&&t.today>L?'bad':L&&t.today>=0.8*L?'warn':'')+
-    tile('₽ за заказ',t.todayO?rub(t.today/t.todayO):'—',t.todayO?t.todayO+' зак. · ДРР '+(t.todayRev?pct(t.today/t.todayRev):'—'):'заказов пока нет');
+    tile('₽ за заказ',t.todayO?rub(t.today/t.todayO):'—',t.todayO?zak(t.todayO)+' · ДРР '+(t.todayRev?pct(t.today/t.todayRev):'—'):'заказов пока нет');
   $('h-limbar').innerHTML=limBar(t.today,L);
   $('h-sprows').innerHTML='<div style="margin-top:6px">'+spRow('Сегодня',t.today,t.todayO,t.todayRev)+spRow('Вчера',t.yest,t.yestO,t.yestRev)+spRow('Месяц',t.month,t.monthO,t.monthRev)+'</div>'+
     (c.lim.auction?'<div class="note">🎯 Аукционы сегодня '+rub(c.kind.auction)+' '+light(c.kind.auction,c.lim.auction)+'</div>':'')+(c.lim.auto?'<div class="note">🤖 Авто сегодня '+rub(c.kind.auto)+' '+light(c.kind.auto,c.lim.auto)+'</div>':'');
-  var big=c.camps.filter(function(x){return x.st===9||x.month>=100||x.yest>=50}),small=c.camps.filter(function(x){return big.indexOf(x)<0});
-  $('h-camps').innerHTML=big.map(function(x){return '<div class="camp"><div class="top"><span class="nm">'+(x.st===9?'🟢 ':x.st===11?'⏸ ':'⚪️ ')+esc(x.n)+'</span><b>'+rub(x.today)+'</b></div>'+
-    '<div class="sub">'+(x.todayO?x.todayO+' зак. · '+rub(x.today/x.todayO)+'/зак.':'сегодня заказов нет')+' · вчера '+rub(x.yest)+(x.yestO?' ('+x.yestO+' зак.)':'')+' · месяц '+rub(x.month)+(x.monthO?' · '+rub(x.month/x.monthO)+'/зак.':'')+'</div>'+limBar(x.today,x.lim)+'</div>'}).join('')+
-    (small.length?'<div class="note">Мелочь: '+small.map(function(x){return esc(x.n)+' — '+rub(x.month)+' за месяц'}).join('; ')+'</div>':'');
+  // 1.14: каждая кампания своим блоком — «Сегодня / Вчера / Месяц», как в боте (без «Мелочи»)
+  $('h-camps').innerHTML=c.camps.map(function(x){return '<div class="camp"><div class="top"><span class="nm">'+(x.st===9?'🟢 ':x.st===11?'⏸ ':'⚪️ ')+esc(x.n)+' <small class="note" style="margin:0;font-weight:400">('+(x.k==='auto'?'авто':'аукцион')+')</small></span>'+(x.lim?light(x.today,x.lim):'')+'</div>'+
+    spRow('Сегодня',x.today,x.todayO,x.todayRev)+limBar(x.today,x.lim)+spRow('Вчера',x.yest,x.yestO,x.yestRev)+spRow('Месяц',x.month,x.monthO,x.monthRev)+'</div>'}).join('')+
+    '<div class="note">🟢 идёт · ⏸ пауза · ⚪️ завершена. ДРР = расход / сумма заказов с рекламы (WB досчитывает заказы с задержкой).</div>';
   return true;
 }
 function renderLeak(p){
@@ -372,8 +374,8 @@ function renderSec(sc){
       '<div class="note">'+(auto?'🤖 Автоакция — WB сам добавит товары по сниженной цене. Не хочешь — исключи товар в кабинете WB до старта.':'🏷 Обычная — участвуешь, только если вступишь сам. Подходит наших товаров: '+p.n+(p.inA?', уже участвует: '+p.inA:''))+'</div></div>'}).join(''):'<div class="empty">Бот ещё не смотрел акции — открой их в боте</div>')+
       '<p class="note">Выгодно ли — бот считает прибыль по цене акции. Автовступление в выгодные обычные акции — «🤖 Вступать сам» (нужен ключ «Цены и скидки»).</p>'+botBtn(SECBOT.promo[0],'promo')+'</div>';}
   if(sc==='rtn'){var r=D.rtn,c=D.ctl;
-    h+='<div class="card"><h3>📍 Возвраты на ПВЗ</h3>'+(r&&r.wait&&r.wait.length?r.wait.map(function(x){return '<div class="item" style="cursor:default"><div class="top"><span class="name">'+esc(x.m)+'</span><span class="pill '+(x.urgent?'p-red':'p-edge')+'">'+(x.left!=null?'до '+dm(x.exp):'ждёт')+'</span></div><div class="note">'+rtnLine(x,1)+'</div><div class="note">🏠 '+esc(x.addr||'адрес — в кабинете WB')+'</div></div>'}).join(''):'<div class="empty">На ПВЗ ничего не ждёт ✅</div>')+
-      (r&&r.way?'<p class="note">🚚 В пути ещё '+r.way+' шт.</p>':'')+'<p class="note">3 дня бесплатно, потом 10 ₽/день; на 8-й день уезжает с ПВЗ обратно (платно).</p>'+botBtn(SECBOT.rtn[0],'rtn')+'</div>';
+    h+=rtnCard(true);
+
     if(c)h+='<div class="card"><h3>💸 Удержания</h3><div class="tiles">'+(c.pen.n?tile('За габариты',rub(c.pen.sum),c.pen.n+' шт. за 90 дней','bad'):tile('За габариты','нет ✅','за 90 дней','good'))+(c.log?tile('Переплата за логистику',c.log.over>=1?rub(c.log.over):'нет ✅','за '+c.log.weeks+' нед.',c.log.over>=1?'bad':'good'):'')+'</div><p class="note">Подробно — вкладка «🛡 Контроль».</p></div>';}
   if(sc==='price'){var sw=mo.sppw||{};
     h+='<div class="card"><h3>💲 Цена сейчас</h3>'+D.prods.map(function(p){var e=p.e,x=sw[p.nm];return '<div class="item" style="cursor:default"><div class="top"><span class="name">'+esc(p.name)+'</span>'+(oos(p)?'<span class="pill p-oos">📭 нет в наличии</span>':'')+'</div>'+
@@ -395,7 +397,7 @@ var KICON={ok:'✅',no:'❌',ro:'🟡',unk:'🟡'};
 function kNeed(id){var k=D&&D.keys;return k&&k.needs?k.needs.filter(function(n){return n.id===id})[0]:null}
 function keyWarn(id,txt){var n=kNeed(id);if(!n||n.st==='ok')return '';
   return '<button class="alert warn" data-go="keys"><span class="ic">🔑</span><span><b>'+esc(txt||('Не работает: '+n.name))+'</b><span>'+esc(n.note)+' — нужно '+esc(n.fix)+'</span><span class="todo">👉 Как сделать ключ</span></span></button>'}
-function kDate(s){return s?s.split('-').reverse().join('.'):''}
+function kDate(s){return s?esc(String(s).split('-').reverse().join('.')):''}
 var KSTEPS=[
  ['Открой «Интеграции по API»','Проще всего — ссылка seller.wildberries.ru/api-integrations (войди в кабинет WB как обычно). Или в кабинете найди раздел «Интеграции по API» — обычно через профиль справа вверху.',
   '<div class="mk"><div class="mkbar"><span>Кабинет продавца</span><span class="mkbtn">Профиль ▾</span></div><div class="mkmenu"><div>Настройки</div><div class="hl">Интеграции по API</div><div>Выйти</div></div></div>'],
@@ -422,13 +424,13 @@ function renderKeys(){var box=$('m-keys');if(!box)return;var k=D.keys;
   h+='<div class="card"><div class="tiles">'+tile('Работает',k.ok+' из '+k.n,'умений бота',k.ok===k.n?'good':k.ok<k.n/2?'bad':'warn')+
     (function(){var m=k.list[0];return m&&m.has&&m.exp?tile('Основной ключ','до '+kDate(m.exp),m.left+' дн.',m.left<=7?'bad':m.left<=30?'warn':'good'):tile('Основной ключ',m&&m.has?'есть':'нет','',m&&m.has?'':'bad')})()+'</div>';
   h+=k.list.map(function(x){
-    if(!x.has)return '<div class="kkey off"><div class="top"><span class="name">'+esc(x.name)+'</span><span class="pill">нет'+(x.p==='WB_TOKEN'?' ⚠️':'')+'</span></div><div class="note">'+x.p+(x.p==='WB_TOKEN'?' — обязателен':' — не обязательно')+'</div></div>';
+    if(!x.has)return '<div class="kkey off"><div class="top"><span class="name">'+esc(x.name)+'</span><span class="pill">нет'+(x.p==='WB_TOKEN'?' ⚠️':'')+'</span></div><div class="note">'+esc(x.p)+(x.p==='WB_TOKEN'?' — обязателен':' — не обязательно')+'</div></div>';
     var cls=x.dead?'p-red':!x.ok?'p-edge':x.left!=null&&x.left<=30?(x.left<=7?'p-red':'p-edge'):'p-good';
     return '<div class="kkey"><div class="top"><span class="name">'+esc(x.name)+'</span><span class="pill '+cls+'">'+(x.dead?'⛔ истёк':!x.ok?'🟡 не читается':x.exp?'до '+kDate(x.exp)+(x.left!=null?' · '+x.left+' дн.':''):'✅')+'</span></div>'+
-      '<div class="note">'+x.p+' · …'+esc(x.tail)+(x.type?' · '+x.type:'')+(x.ok?' · '+(x.ro?'только чтение':'чтение и запись'):'')+'</div>'+
+      '<div class="note">'+esc(x.p)+' · …'+esc(x.tail)+(x.type?' · '+esc(x.type):'')+(x.ok?' · '+(x.ro?'только чтение':'чтение и запись'):'')+'</div>'+
       (x.ok?'<div class="kcats">'+(x.cats.length?x.cats.map(function(c){return '<span class="pill p-good">✓ '+esc(c)+'</span>'}).join(''):'<span class="pill p-red">категорий нет</span>')+'</div>':'<div class="note">Не удалось прочитать ключ — проверь, что вставлен целиком, без пробелов.</div>')+'</div>'}).join('')+'</div>';
   h+='<h2>Что умеет бот с этими ключами</h2><div class="card">'+k.needs.map(function(n){
-    return '<details class="kneed '+n.st+'"><summary title="'+esc('Для чего: '+n.why)+'"><span>'+KICON[n.st]+' '+esc(n.name)+'</span><small>'+esc(n.cat)+(n.w?' · запись':'')+'</small></summary>'+
+    return '<details class="kneed '+(KICON[n.st]?n.st:'')+'"><summary title="'+esc('Для чего: '+n.why)+'"><span>'+KICON[n.st]+' '+esc(n.name)+'</span><small>'+esc(n.cat)+(n.w?' · запись':'')+'</small></summary>'+
       '<div class="note"><b>Для чего:</b> '+esc(n.why)+'.</div>'+(n.st==='ok'?'<div class="note">Работает через '+esc(n.note)+'.</div>':
       '<div class="note"><b>Сейчас:</b> '+esc(n.note)+' → '+esc(n.off)+'.</div><div class="note"><b>Нужно:</b> '+esc(n.fix)+'.</div><button class="chip" data-kh="1">📖 Как сделать ключ</button>')+'</details>'}).join('')+
     '<div class="note">Нажми на строку — объясню, зачем это и что будет без ключа.</div></div>';
@@ -482,6 +484,22 @@ function alerts(){
     if(p.e.profit<=0&&!p.e.noPrice&&!oos(p))a.push(['⛔','Товар в минусе до рекламы: '+esc(p.name),'проверь цену и себестоимость','','econ-'+i]);});
   return a;
 }
+// 1.14: «↩️ Возвраты — онлайн»: что ждёт на ПВЗ, что едет и когда примерно придёт; «🔄 Обновить сейчас» — свежие данные из WB
+var RTN_NOW=false;
+function rtnCard(bot){var r=D.rtn;
+  var h='<div class="card" id="rtn-card"><h3>↩️ Возвраты <small class="note" style="margin:0;font-weight:400">'+(r?'на '+esc(r.time):'')+'</small></h3>';
+  if(!r)return h+'<div class="empty">Проверки ещё не было — нажми «🔄 Обновить сейчас».</div><button class="chip on" data-rtnnow="1" style="margin-top:6px">🔄 Обновить сейчас</button></div>';
+  h+='<div class="tiles">'+tile('Ждут на ПВЗ',String(r.wait.length),r.urgent?'срочно: '+r.urgent:'',r.urgent?'bad':'')+tile('В пути',String(r.way||0),r.tt?'обычно едут '+r.tt+' дн.':'')+'</div>';
+  h+='<h4 style="margin:12px 0 4px">📍 Ждут на ПВЗ</h4>'+(r.wait.length?r.wait.map(function(x){return '<div class="item" style="cursor:default"><div class="top"><span class="name">'+esc(x.m)+'</span><span class="pill '+(x.urgent?'p-red':'p-edge')+'">'+(x.left!=null?'до '+dm(x.exp):'ждёт')+'</span></div><div class="note">'+rtnLine(x,1)+'</div><div class="note">🏠 '+esc(x.addr||'адрес — в кабинете WB')+'</div></div>'}).join(''):'<div class="empty">На ПВЗ ничего не ждёт ✅</div>');
+  var wl=r.wayL||[];
+  h+='<h4 style="margin:12px 0 4px">🚚 В пути</h4>'+(wl.length?wl.map(function(x){return '<div class="rway"><b>'+esc(x.m)+'</b> — '+esc(x.st||'в пути')+'<small>'+(x.ord?'с '+dm(x.ord)+(x.days>0?' · '+x.days+' дн. в пути':''):'')+(x.eta?' · ≈ придёт '+dm(x.eta)+' 🟡':'')+'</small></div>'}).join('')+(r.way>wl.length?'<div class="note">…и ещё '+(r.way-wl.length)+'</div>':''):(r.way?'<p class="note">В пути '+r.way+' шт. (подробно — после обновления бота 14.4)</p>':'<div class="empty">Ничего не едет</div>'));
+  if(r.err)h+='<p class="note">⚠️ '+esc(r.err)+'</p>';
+  h+='<p class="note">≈ — оценка по тем, что уже пришли: точной даты WB не даёт. Бот пишет в Telegram, когда возврат пришёл на ПВЗ. 3 дня бесплатно, потом 10 ₽/день; на 8-й день уезжает обратно (платно).</p>'+
+    '<button class="chip on" data-rtnnow="1" style="margin:4px 6px 0 0"'+(RTN_NOW?' disabled':'')+'>'+(RTN_NOW?'⏳ Обновляю…':'🔄 Обновить сейчас')+'</button>'+(bot?botBtn(SECBOT.rtn[0],'rtn'):'');
+  return h+'</div>';
+}
+function rtnNow(){if(RTN_NOW)return;RTN_NOW=true;render();var d=st.days;delete CACHE[d];
+  load(d,function(){RTN_NOW=false;render()},function(e){RTN_NOW=false;render();var c=document.getElementById('rtn-card');if(c)c.insertAdjacentHTML('beforeend','<p class="note">⚠️ Не получилось обновить: '+esc(e&&e.message||'')+'</p>')})}
 function rtnLine(x,noName){if(!x)return '';var f=x.free,t=noName?'':esc(x.m)+' — ';
   t+=f==null?'':f>0?'бесплатно ещё '+f+' дн.':f===0?'сегодня последний бесплатный день':'уже платно, 10 ₽/день';
   if(x.left!=null)t+=' · крайний срок '+dm(x.exp)+(x.left<=0?' — сегодня!':' ('+x.left+' дн.)');return t}
@@ -677,14 +695,14 @@ function posCard(mo){var ps=(mo.pos||[]).filter(function(p){return p.h&&p.h.leng
     '<p class="note">Место на 1-й странице поиска (100 товаров) в регионе из ⚙️ расширения (по умолчанию Москва). Замер раз в день делает расширение Chrome; запросы — в боте «📦 Товар» → «📍 Позиции в поиске».</p></div>'}
 function renderCtl(){
   var c=D.ctl;
-  if(!c){$('c-body').innerHTML='<div class="empty">Проверки ещё не было — в боте нажми «🛡 Контроль».</div>';return}
+  if(!c){$('c-body').innerHTML=rtnCard(false)+'<div class="empty">Проверки ещё не было — в боте нажми «🛡 Контроль».</div>';return}
   var t=[];t.push(c.pen.n?tile('Удержания за габариты',rub(c.pen.sum),c.pen.n+' шт. за 90 дней','bad'):tile('Удержания за габариты','нет ✅','за 90 дней','good'));
   t.push(c.sus.length?tile('Подозрительные заказы',c.sus.length+' ⚠️','за 30 дней','warn'):tile('Подозрительные заказы','нет ✅','за 30 дней','good'));
   if(c.comm){var ok=Math.abs(c.comm.wb-c.comm.mine)<0.05;t.push(tile('Комиссия FBS',pp(c.comm.wb)+(ok?' ✅':' ⚠️'),ok?'совпадает с «Экономикой»':'в «Экономике» '+esc(c.comm.mine)+'%',ok?'good':'warn'))}
   if(c.log)t.push(c.log.over>=1?tile('Переплата за логистику',rub(c.log.over),'за '+c.log.weeks+' нед. отчётов','bad'):tile('Переплата за логистику','нет ✅',c.log.weeks+' нед. отчётов'+(c.log.save>=1?' · экономия '+rub(c.log.save):''),'good'));
   var h='',r=D.rtn;
-  if(r){h+='<div class="card"><h3>📍 Возвраты на ПВЗ</h3>'+(r.wait&&r.wait.length?r.wait.map(function(x){return '<div class="item" style="cursor:default"><div class="top"><span class="name">'+esc(x.m)+'</span><span class="pill '+(x.urgent?'p-red':'p-edge')+'">'+(x.left!=null?'до '+dm(x.exp):'ждёт')+'</span></div><div class="note">'+rtnLine(x,1)+'</div><div class="note">🏠 '+esc(x.addr||'адрес — в кабинете WB')+'</div></div>'}).join(''):'<div class="empty">На ПВЗ ничего не ждёт ✅</div>')+
-    (r.way?'<p class="note">🚚 В пути ещё '+r.way+' шт.</p>':'')+'<p class="note">3 дня бесплатно, потом 10 ₽/день, на 8-й день уезжает с ПВЗ обратно (платно). Проверка от '+esc(r.time)+'.</p></div>'}
+  h+=rtnCard(false);   // 1.14: «↩️ Возвраты — онлайн» первым блоком «Контроля»
+
   h+='<div class="card"><h3>Кабинет</h3><div class="tiles">'+t.join('')+'</div>'+(c.sus.length?'<ul class="plain" style="margin-top:10px">'+c.sus.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>':'')+'</div>';
   c.items.forEach(function(i){var u=[];
     if(i.n){var ch=i.prev?i.spp-i.prev:0;u.push(tile('СПП за 7 полных дней',pp(i.spp)+(Math.abs(ch)>=0.5?(ch>0?' <span class="up">▲</span>':' <span class="down">▼</span>'):''),(i.prev?'неделей раньше '+pp(i.prev):'')+(i.few?(i.prev?' · ':'')+'⚠️ мало заказов, цифра неточная':''),ch<=-3?'bad':i.few?'warn':''));
@@ -765,6 +783,7 @@ function start(){
 }
 document.addEventListener('click',function(ev){
   var b=ev.target.closest('button,a,[data-ef]');if(!b)return;
+  if(b.getAttribute('data-rtnnow')){rtnNow();return}
   if(b.dataset.per){haptic();setPeriod(+b.dataset.per);return}
   if(b.dataset.retry!=null){start();return}
   if(!D)return;
