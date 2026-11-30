@@ -62,6 +62,9 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute
 .tipsec{display:flex;align-items:center;gap:6px;width:calc(100% - 4px);background:none;border:0;padding:0;font-family:inherit;text-align:left;cursor:pointer}.tipsec .go{margin-left:auto;color:var(--muted);font-size:18px}
 button.alert{width:100%;text-align:left;font:inherit;color:inherit;border:0;cursor:pointer}
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:8px}.hrow h3{margin:0}
+.lvrow{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap;font-size:14px}.lvrow b{font-variant-numeric:tabular-nums}.lvrow small{color:var(--muted);font-size:12px}
+.rtnbtn{display:flex;width:100%;align-items:center;gap:10px;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:12px;margin-bottom:10px;cursor:pointer;font:inherit}
+.rtnbtn .ic{font-size:22px}.rtnbtn b{display:block}.rtnbtn span.s{color:var(--muted);font-size:13px}.rtnbtn .go{margin-left:auto;color:var(--muted);font-size:18px}.rtnbtn.bad{background:var(--bad-s);border-color:transparent}
 .ladder div.ef{cursor:pointer}.ladder div.ef:active{background:var(--tile)}.pen{font-style:normal;color:var(--muted);font-size:12px}
 .draft{color:var(--warn);font-weight:600}
 .erow{display:grid;grid-template-columns:1fr 118px;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}
@@ -122,6 +125,8 @@ html.panel .app{padding-left:8px;padding-right:8px}html.panel nav button{font-si
 <div id="skel" style="display:none"></div>
 
 <section class="screen" id="s-home">
+<div class="card" id="h-live"></div>
+<div id="h-rtn"></div>
 <div class="card"><h3 id="h-per-t">Итоги</h3><div class="tiles" id="h-per-tiles"></div><p class="note" id="h-per-cmp"></p><p class="note">Период — кнопками вверху. Чистая прибыль — после всех расходов и рекламы; выкупы — оценка.</p></div>
 <div class="card"><h3>💸 Расход и ДРР <small class="note" style="margin:0;font-weight:400" id="h-sp-t">не зависит от периода</small></h3><div class="tiles" id="h-spend"></div><div id="h-limbar"></div><div id="h-sprows"></div><div id="h-camps"></div></div>
 <h2>Требует внимания</h2><div id="h-alerts"></div>
@@ -149,6 +154,11 @@ html.panel .app{padding-left:8px;padding-right:8px}html.panel nav button{font-si
 <div class="card"><h3>Сколько можно платить за рекламу</h3><div class="tiles" id="e-ads"></div>
 <p class="note">🎯 Цель — продажа с рекламы окупает себя, реклама съедает не больше <span id="e-keep"></span>% прибыли. 🔴 MAX — реклама съедает всю прибыль.</p></div>
 <p class="note">Нажми на строку или «✏️ Изменить» — поменяй себестоимость, налог, комиссию, логистику. Всё, что бот берёт из WB, можно вернуть кнопкой «🔄 Из WB».</p>
+</section>
+
+<section class="screen" id="s-rtn">
+<button class="chip" data-back="1" style="margin-bottom:10px">← Назад</button>
+<div id="r-body"></div>
 </section>
 
 <section class="screen" id="s-ctl">
@@ -184,12 +194,13 @@ html.panel .app{padding-left:8px;padding-right:8px}html.panel nav button{font-si
 <script>
 // «Кабинет WB» на GitHub Pages. В этом файле нет ни ключей, ни данных магазина:
 // данные страница берёт у бота (Apps Script, ?p=data), вход — подпись Telegram, подпись ссылки или ключ расширения.
-var PAGE_VER='1.14.1 · 15.11.2026';
+var PAGE_VER='1.15.1 · 30.11.2026';
 var TG=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)?Telegram.WebApp:null;
 var D=null,CACHE={},PEND={},MODE='fetch',SEQ=0,ERR='';
 var V={red:['🔴','Сливают','p-red'],keep:['🛡','Не трогать','p-keep'],edge:['🟡','На грани','p-edge'],good:['🟢','Работают','p-good'],wait:['⏳','Мало данных','p-wait']};
 var VC={red:'var(--bad)',keep:'var(--keep)',edge:'var(--warn)',good:'var(--good)',wait:'var(--muted)'};
 var TABS=[['home','🏠','Главная'],['tips','💡','Советы'],['ads','📊','Реклама'],['econ','💰','Экономика'],['ctl','🛡','Контроль'],['more','⚙️','Ещё']];
+var SCREENS=TABS.concat([['rtn','↩️','Возвраты']]);   // 1.15: экран «Возвраты» — без кнопки внизу, открывается с главной
 function $(id){return document.getElementById(id)}
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
 function ss(k,v){try{if(v===undefined)return sessionStorage.getItem(k);sessionStorage.setItem(k,v)}catch(e){return null}}
@@ -219,7 +230,7 @@ if(HP.view==='panel'||ss('kab_view')==='panel'){document.documentElement.classLi
 // ---- состояние экрана ----
 var st={tab:'home',prod:0,filt:'',sec:'',ed:false,sort:'sp',days:+ls('kab_d')||30,loading:0,hist:[]};
 if([1,7,30].indexOf(st.days)<0)st.days=30;
-(function(){var h=String(HP._tab||'').split('-');if(TABS.some(function(t){return t[0]===h[0]}))st.tab=h[0];if(h[1])st.prod=+h[1]||0})();
+(function(){var h=String(HP._tab||'').split('-');if(SCREENS.some(function(t){return t[0]===h[0]}))st.tab=h[0];if(h[1])st.prod=+h[1]||0})();
 
 // ---- тема и кнопки Telegram ----
 function applyTheme(){
@@ -259,9 +270,9 @@ if(TG){
 }
 
 // ---- загрузка данных у бота ----
-function dataUrl(d){return EXEC+'?p=data&d='+d+(RTN_NOW?'&rtn=1':'')+'&'+AUTH}
+function dataUrl(d){return EXEC+'?p=data&d='+d+(LIVE_NOW?'&now=1':RTN_NOW?'&rtn=1':'')+'&'+AUTH}
 function viaFetch(d){
-  var ctl=window.AbortController?new AbortController():null,timer=setTimeout(function(){if(ctl)ctl.abort()},45000);
+  var ctl=window.AbortController?new AbortController():null,timer=setTimeout(function(){if(ctl)ctl.abort()},LIVE_NOW?90000:45000);   // 1.15: «Обновить сейчас» ходит в WB — ждём дольше
   return fetch(dataUrl(d),{cache:'no-store',credentials:'omit',redirect:'follow',referrerPolicy:'no-referrer',signal:ctl?ctl.signal:undefined})
     .then(function(r){clearTimeout(timer);return r.text().then(function(t){try{return JSON.parse(t)}catch(e){throw {soft:1,message:'бот ответил не JSON (код '+r.status+'). Проверь «Новую версию» развёртывания.'}}})},
       function(e){clearTimeout(timer);throw e});
@@ -269,7 +280,7 @@ function viaFetch(d){
 function viaJsonp(d){
   return new Promise(function(ok,fail){
     var cb='__kab'+(Date.now()%1e9)+(++SEQ),s=document.createElement('script'),done=false;
-    var t=setTimeout(function(){fin();fail({message:'бот не ответил за 45 секунд'})},45000);
+    var t=setTimeout(function(){fin();fail({message:'бот не ответил вовремя'})},LIVE_NOW?90000:45000);
     function fin(){done=true;clearTimeout(t);try{delete window[cb]}catch(e){window[cb]=undefined}if(s.parentNode)s.parentNode.removeChild(s)}
     window[cb]=function(o){if(done)return;fin();ok(o)};
     s.onerror=function(){if(done)return;fin();fail({message:'бот недоступен (нет сети или адрес бота неверный)'})};
@@ -475,9 +486,9 @@ function alerts(){
     if(c.log&&c.log.over>=30)a.push(['🚚','Переплата за логистику: '+rub(c.log.over),'за '+c.log.weeks+' нед. — склад считает дороже тарифа по карточке','warn','ctl']);
     if(c.comm&&Math.abs(c.comm.wb-c.comm.mine)>=0.05)a.push(['🧾','Комиссия WB изменилась: '+pp(c.comm.wb),'в «Экономике» стоит '+esc(c.comm.mine)+'%','warn','econ']);
   }
-  var r=D.rtn;
+  var r=newest('rtn');
   if(r&&r.wait&&r.wait.length){var u=r.wait.filter(function(x){return x.urgent});
-    a.push(['📍',(u.length?'Срочно забрать возвраты: '+u.length:'Возвраты ждут на ПВЗ: '+r.wait.length),rtnLine(u[0]||r.wait[0])+(r.wait.length>1?' · всего '+r.wait.length:''),u.length?'':'warn','ctl']);}
+    a.push(['📍',(u.length?'Срочно забрать возвраты: '+u.length:'Возвраты ждут на ПВЗ: '+r.wait.length),rtnLine(u[0]||r.wait[0])+(r.wait.length>1?' · всего '+r.wait.length:''),u.length?'':'warn','rtn']);}
   if(D.tips&&D.tips.list)D.tips.list.filter(function(x){return x.l==='r'&&x.s!=='rtn'}).forEach(function(x){a.unshift(['🔴',esc(x.t),esc(x.x),'','sec-'+x.s])});
   D.prods.forEach(function(p,i){var n=p.list.filter(function(x){return x.vd==='red'}).length;
     if(p.lost>=300)a.push(['🔴','Слив рекламы: '+esc(p.name),rub(p.lost)+' на '+n+' кластер(ах) без окупаемости','warn','ads-'+i]);
@@ -485,8 +496,10 @@ function alerts(){
   return a;
 }
 // 1.14: «↩️ Возвраты — онлайн»: что ждёт на ПВЗ, что едет и когда примерно придёт; «🔄 Обновить сейчас» — свежие данные из WB
-var RTN_NOW=false;
-function rtnCard(bot){var r=D.rtn;
+var RTN_NOW=false,LIVE_NOW=false,LIVE_ERR='';
+// 1.15: самое свежее из всех загруженных периодов (возвраты и «онлайн» у бота общие, а период мог загрузиться раньше)
+function newest(k){var b=null;[1,7,30].forEach(function(d){var c=CACHE[d];if(c&&c[k]&&(!b||(c[k].ts||0)>(b.ts||0)))b=c[k]});return b||(D&&D[k])||null}
+function rtnCard(bot){var r=newest('rtn');
   var h='<div class="card" id="rtn-card"><h3>↩️ Возвраты <small class="note" style="margin:0;font-weight:400">'+(r?'на '+esc(r.time):'')+'</small></h3>';
   if(!r)return h+'<div class="empty">Проверки ещё не было — нажми «🔄 Обновить сейчас».</div><button class="chip on" data-rtnnow="1" style="margin-top:6px">🔄 Обновить сейчас</button></div>';
   h+='<div class="tiles">'+tile('Ждут на ПВЗ',String(r.wait.length),r.urgent?'срочно: '+r.urgent:'',r.urgent?'bad':'')+tile('В пути',String(r.way||0),r.tt?'обычно едут '+r.tt+' дн.':'')+'</div>';
@@ -498,8 +511,8 @@ function rtnCard(bot){var r=D.rtn;
     '<button class="chip on" data-rtnnow="1" style="margin:4px 6px 0 0"'+(RTN_NOW?' disabled':'')+'>'+(RTN_NOW?'⏳ Обновляю…':'🔄 Обновить сейчас')+'</button>'+(bot?botBtn(SECBOT.rtn[0],'rtn'):'');
   return h+'</div>';
 }
-function rtnNow(){if(RTN_NOW)return;RTN_NOW=true;render();var d=st.days;delete CACHE[d];
-  load(d,function(){RTN_NOW=false;render()},function(e){RTN_NOW=false;render();var c=document.getElementById('rtn-card');if(c)c.insertAdjacentHTML('beforeend','<p class="note">⚠️ Не получилось обновить: '+esc(e&&e.message||'')+'</p>')})}
+function rtnNow(){if(RTN_NOW||LIVE_NOW)return;RTN_NOW=true;render();var d=st.days,keep=CACHE[d];delete CACHE[d];
+  load(d,function(){RTN_NOW=false;D=CACHE[d];render()},function(e){RTN_NOW=false;if(!CACHE[d]&&keep)CACHE[d]=keep;render();var c=document.getElementById('rtn-card');if(c)c.insertAdjacentHTML('beforeend','<p class="note">⚠️ Не получилось обновить: '+esc(e&&e.message||'')+'</p>')})}
 function rtnLine(x,noName){if(!x)return '';var f=x.free,t=noName?'':esc(x.m)+' — ';
   t+=f==null?'':f>0?'бесплатно ещё '+f+' дн.':f===0?'сегодня последний бесплатный день':'уже платно, 10 ₽/день';
   if(x.left!=null)t+=' · крайний срок '+dm(x.exp)+(x.left<=0?' — сегодня!':' ('+x.left+' дн.)');return t}
@@ -515,6 +528,50 @@ function perSum(x){
     else r.ad+=p.sp||0});
   return r;
 }
+// 1.15: «⚡ Сегодня, онлайн» — заказы, выручка, реклама и прибыль за сегодня на этот момент; «🔄 Обновить сейчас» спрашивает WB
+function agoTxt(m){return m==null?'':m<1?'только что':m<60?m+' мин назад':Math.floor(m/60)+' ч '+(m%60)+' мин назад'}
+function liveNow(){if(LIVE_NOW||RTN_NOW)return;LIVE_NOW=true;LIVE_ERR='';haptic();renderLive();var d=st.days,keep=CACHE[d];delete CACHE[d];
+  load(d,function(){LIVE_NOW=false;D=CACHE[d];render()},function(e){LIVE_NOW=false;if(!CACHE[d]&&keep)CACHE[d]=keep;LIVE_ERR=(e&&e.message)||'нет связи с ботом';render()})}
+function renderLive(){
+  var L=newest('live'),btn='<button class="chip on" data-livenow="1"'+(LIVE_NOW?' disabled aria-busy="true"':'')+'>'+(LIVE_NOW?'⏳ Обновляю…':'🔄 Обновить сейчас')+'</button>';
+  var h='<div class="hrow"><h3>⚡ Сегодня, онлайн</h3>'+btn+'</div>';
+  if(!L||!L.tot||L.old){
+    h+='<div class="empty">'+(LIVE_NOW?'Спрашиваю WB… обычно 5–20 секунд.':L&&L.old?'Данных за сегодня ещё нет (последние — за '+esc(dmY(L.d))+'). Нажми «🔄 Обновить сейчас».':'Нажми «🔄 Обновить сейчас» — бот спросит WB, сколько заказов и прибыли за сегодня на этот момент.')+'</div>';
+  }else{
+    var t=L.tot,k=t.o-t.c;
+    h+='<p class="note" style="margin:2px 2px 8px">на '+esc(L.time)+' МСК'+(L.ago!=null&&!LIVE_NOW?' · '+agoTxt(L.ago):'')+(k&&L.last?' · последний заказ в '+esc(L.last):'')+'</p>';
+    // 1.15.1: откуда цифры — всегда на виду (сразу видно, работает ли лента заказов WB)
+    h+='<p class="note" style="margin:0 2px 8px">'+(L.src==='feed'?'✅ Заказы — лента WB, без задержки':'⚠️ Заказы — статистика WB, отстаёт до 30 мин')+' · '+(L.adAt?'реклама — по списанию WB в '+esc(L.adAt):'реклама — по статистике WB')+'</p>';
+    h+='<div class="tiles">'+
+      tile('💵 Прибыль сейчас ≈',rub(t.net),k?'~'+String(t.buy).replace('.',',')+' выкуп. после рекламы':'заказов пока нет',t.net>0?'good':t.net<0?'bad':'')+
+      tile('Заказы',String(k),t.c?'и '+t.c+' отмен.':'без отмен')+
+      tile('Сумма заказов',rub(t.sum),k?'ср. чек '+rub(t.sum/k):'')+
+      tile('Реклама',rub(t.ad),t.sum?'ДРР '+pct(t.ad/t.sum)+' от всех заказов':t.ad?'заказов ещё нет':'')+'</div>';
+    h+=(L.items||[]).map(function(x){return '<div class="lvrow"><span><b>'+esc(String(x.name).split(' ')[0])+'</b> <small>'+(x.o-x.c)+' зак.'+(x.c?' + '+x.c+' отм.':'')+(x.last?' · посл. '+esc(x.last):'')+'</small></span>'+
+      '<span><small>'+(x.P?'цена '+rub(x.P)+(x.bp?' · выкуп '+x.bp+'%':'')+' · ':'')+rub(x.sum)+' · рекл. '+rub(x.ad)+' · </small><b class="'+(x.net>0?'up':x.net<0?'down':'')+'">≈ '+rub(x.net)+'</b></span></div>'}).join('');
+    var n=[];
+    if(L.src==='stat')n.push('⚠️ Лента заказов WB не ответила'+(L.why?' ('+esc(L.why)+')':'')+' — заказы взял из статистики WB, она отстаёт до 30 минут.');
+    if(L.noSpend||L.spErr)n.push('⚠️ Реклама за сегодня не обновилась'+(L.spErr?': '+esc(L.spErr):'')+'.');
+    if(L.adUpd>0)n.push('Статистика рекламы WB отстаёт: по списаниям потрачено на '+rub(L.adUpd)+' больше — учёл большее.');
+    if(t.adOther)n.push('В рекламе есть '+rub(t.adOther)+' на кампании без этих товаров — вычтено из общей прибыли.');
+    if(L.err)n.push('⚠️ Последнее обновление не прошло: '+esc(L.err));
+    n.push('Прибыль — оценка: заказы без отмен × % выкупа × прибыль с выкупа (по цене сегодняшних заказов и затратам из «Экономики») − реклама за сегодня. Точная прибыль — завтра в «Итогах за вчера».');
+    h+=n.map(function(x){return '<p class="note">'+x+'</p>'}).join('');
+  }
+  if(LIVE_ERR)h+='<p class="note">⚠️ Не получилось обновить: '+esc(LIVE_ERR)+'. Попробуй через минуту.</p>';
+  $('h-live').innerHTML=h;
+}
+function renderRtnBtn(){
+  var r=newest('rtn'),u=r?r.urgent||0:0,w=r&&r.wait?r.wait.length:0,way=r?r.way||0:0;
+  var s=!r?'Нажми — бот проверит, что едет и что ждёт на ПВЗ':(w?'на ПВЗ '+w+(u?' · срочно '+u:'')+' · ':'на ПВЗ ничего · ')+'в пути '+way+(r.time?' · на '+esc(r.time):'');
+  $('h-rtn').innerHTML='<button class="rtnbtn'+(u?' bad':'')+'" data-go="rtn"><span class="ic">↩️</span><span style="min-width:0"><b>Возвраты'+(w?' — ждут на ПВЗ: '+w:'')+'</b><span class="s">'+s+'</span></span><span class="go">›</span></button>';
+}
+function renderRtn(){
+  var r=newest('rtn'),h=rtnCard(true);
+  if(r&&r.wait&&r.wait.length){var by={};r.wait.forEach(function(x){var a=x.addr||'адрес — в кабинете WB';(by[a]=by[a]||[]).push(x)});
+    var ks=Object.keys(by);if(ks.length>1)h+='<div class="card"><h3>🏠 По адресам ПВЗ</h3>'+ks.map(function(a){return '<div class="lvrow"><span>'+esc(a)+'</span><b>'+by[a].length+' шт.</b></div>'}).join('')+'</div>';}
+  $('r-body').innerHTML=h;
+}
 function renderPer(){
   var x=D,r=perSum(x),t=[];
   $('h-per-t').textContent='Итоги '+perTxt(x.days);
@@ -528,7 +585,7 @@ function renderPer(){
   $('h-per-cmp').textContent=r.hasN?'Чистая прибыль для сравнения: '+cmp.join(' · '):'';
 }
 function renderHome(){
-  var s=D.spend;renderPer();
+  var s=D.spend;renderLive();renderRtnBtn();renderPer();
   if(!renderSpend())$('h-spend').innerHTML=s?tile('Потрачено',rub(s.today),D.lim?'лимит '+rub(D.lim):'')+tile('ДРР',s.todayRev?pct(s.today/s.todayRev):'—',s.todayRev?'':'заказов сегодня ещё мало'):'<div class="empty">Нет данных о рекламе</div>';
   if(!C().sp)$('h-limbar').innerHTML=s&&D.lim?'<div class="bar"><i style="width:'+Math.min(100,s.today/D.lim*100)+'%;background:'+(s.today>=D.lim?'var(--bad)':s.today>=D.lim*0.8?'var(--warn)':'var(--good)')+'"></i></div>':'';
   var a=alerts();
@@ -740,14 +797,14 @@ function render(){
   if(!D){
     $('sub').textContent=ERR?'нет данных':'загружаю…';
     $('skel').style.display=ERR?'none':'block';$('skel').innerHTML=ERR?'':skeleton();
-    TABS.forEach(function(t){$('s-'+t[0]).className='screen'});syncBack();return;
+    SCREENS.forEach(function(t){$('s-'+t[0]).className='screen'});syncBack();return;
   }
   $('skel').style.display='none';
   if(st.prod>=D.prods.length)st.prod=0;
   $('sub').textContent='Обновлено '+D.time;
   $('h-per').textContent='Товары '+perTxt(D.days);
-  TABS.forEach(function(t){$('s-'+t[0]).className='screen'+(st.tab===t[0]?' on':'')});
-  ({home:renderHome,tips:renderTips,ads:renderAds,econ:renderEcon,ctl:renderCtl,more:renderMore})[st.tab]();
+  SCREENS.forEach(function(t){$('s-'+t[0]).className='screen'+(st.tab===t[0]?' on':'')});
+  ({rtn:renderRtn,home:renderHome,tips:renderTips,ads:renderAds,econ:renderEcon,ctl:renderCtl,more:renderMore})[st.tab]();
   try{history.replaceState(null,'',location.pathname+location.search+'#'+st.tab+(st.prod?'-'+st.prod:''))}catch(e){}
   syncBack();
 }
@@ -784,6 +841,8 @@ function start(){
 document.addEventListener('click',function(ev){
   var b=ev.target.closest('button,a,[data-ef]');if(!b)return;
   if(b.getAttribute('data-rtnnow')){rtnNow();return}
+  if(b.getAttribute('data-livenow')){liveNow();return}
+  if(b.getAttribute('data-back')){haptic();goBack();return}
   if(b.dataset.per){haptic();setPeriod(+b.dataset.per);return}
   if(b.dataset.retry!=null){start();return}
   if(!D)return;
