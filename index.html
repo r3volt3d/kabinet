@@ -194,7 +194,7 @@ html.panel .app{padding-left:8px;padding-right:8px}html.panel nav button{font-si
 <script>
 // «Кабинет WB» на GitHub Pages. В этом файле нет ни ключей, ни данных магазина:
 // данные страница берёт у бота (Apps Script, ?p=data), вход — подпись Telegram, подпись ссылки или ключ расширения.
-var PAGE_VER='1.15.1 · 30.11.2026';
+var PAGE_VER='1.15.2 · 30.11.2026';
 var TG=(window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData)?Telegram.WebApp:null;
 var D=null,CACHE={},PEND={},MODE='fetch',SEQ=0,ERR='';
 var V={red:['🔴','Сливают','p-red'],keep:['🛡','Не трогать','p-keep'],edge:['🟡','На грани','p-edge'],good:['🟢','Работают','p-good'],wait:['⏳','Мало данных','p-wait']};
@@ -542,20 +542,36 @@ function renderLive(){
     h+='<p class="note" style="margin:2px 2px 8px">на '+esc(L.time)+' МСК'+(L.ago!=null&&!LIVE_NOW?' · '+agoTxt(L.ago):'')+(k&&L.last?' · последний заказ в '+esc(L.last):'')+'</p>';
     // 1.15.1: откуда цифры — всегда на виду (сразу видно, работает ли лента заказов WB)
     h+='<p class="note" style="margin:0 2px 8px">'+(L.src==='feed'?'✅ Заказы — лента WB, без задержки':'⚠️ Заказы — статистика WB, отстаёт до 30 мин')+' · '+(L.adAt?'реклама — по списанию WB в '+esc(L.adAt):'реклама — по статистике WB')+'</p>';
+    // 1.15.2: главное — «если всё выкупят» (как маржа с ДРР от заказов в РНП); оценка с % выкупа — мелко
+    var hasFull=t.full!=null;
     h+='<div class="tiles">'+
-      tile('💵 Прибыль сейчас ≈',rub(t.net),k?'~'+String(t.buy).replace('.',',')+' выкуп. после рекламы':'заказов пока нет',t.net>0?'good':t.net<0?'bad':'')+
-      tile('Заказы',String(k),t.c?'и '+t.c+' отмен.':'без отмен')+
-      tile('Сумма заказов',rub(t.sum),k?'ср. чек '+rub(t.sum/k):'')+
-      tile('Реклама',rub(t.ad),t.sum?'ДРР '+pct(t.ad/t.sum)+' от всех заказов':t.ad?'заказов ещё нет':'')+'</div>';
-    h+=(L.items||[]).map(function(x){return '<div class="lvrow"><span><b>'+esc(String(x.name).split(' ')[0])+'</b> <small>'+(x.o-x.c)+' зак.'+(x.c?' + '+x.c+' отм.':'')+(x.last?' · посл. '+esc(x.last):'')+'</small></span>'+
-      '<span><small>'+(x.P?'цена '+rub(x.P)+(x.bp?' · выкуп '+x.bp+'%':'')+' · ':'')+rub(x.sum)+' · рекл. '+rub(x.ad)+' · </small><b class="'+(x.net>0?'up':x.net<0?'down':'')+'">≈ '+rub(x.net)+'</b></span></div>'}).join('');
+      (hasFull?tile('💵 Чисто осталось',rub(t.full),k?'если всё выкупят · с выкупом ≈ '+rub(t.net):'заказов пока нет',t.full>0?'good':t.full<0?'bad':'')
+        :tile('💵 Прибыль сейчас ≈',rub(t.net),k?'~'+String(t.buy).replace('.',',')+' выкуп. после рекламы':'заказов пока нет',t.net>0?'good':t.net<0?'bad':''))+
+      tile('Заказано',k+' шт.',rub(t.sum)+(t.c?' · и '+t.c+' отмен.':''))+
+      tile('Реклама',rub(t.ad),t.sum?'ДРР '+pct(t.ad/t.sum)+' от заказов':t.ad?'заказов ещё нет':'')+
+      tile('Цена заказа',k?rub(t.cpo):'—',hasFull&&t.pre>0?(t.full<0?'реклама съела всю прибыль':'после рекламы осталось '+pct(t.krrr,0)+' прибыли'):'реклама ÷ заказы',hasFull&&t.pre>0&&t.krrr<0.4?'warn':'')+'</div>';
+    if(hasFull&&k){
+      h+='<div class="ladder" style="margin-top:8px">'+
+        '<div><span>Сумма заказов (до СПП)</span><b>'+rub(t.sum)+'</b></div>'+
+        '<div><span>Комиссия WB</span><b>−'+rub(t.com)+'</b></div>'+
+        '<div><span>Логистика до покупателя</span><b>−'+rub(t.logi)+'</b></div>'+
+        '<div><span>Налог</span><b>−'+rub(t.tax)+'</b></div>'+
+        '<div><span>Себестоимость и прочее</span><b>−'+rub(t.cost)+'</b></div>'+
+        '<div><span>Прибыль до рекламы</span><b class="'+(t.pre>0?'up':'down')+'">'+rub(t.pre)+(t.sum?' · '+pct(t.pre/t.sum,0):'')+'</b></div>'+
+        '<div><span>Реклама</span><b>−'+rub(t.ad)+'</b></div>'+
+        '<div class="total"><span>💵 Чисто осталось</span><b class="'+(t.full>0?'up':'down')+'">'+rub(t.full)+(t.sum?' · '+pct(t.full/t.sum,0):'')+'</b></div></div>';
+    }
+    h+=(L.items||[]).map(function(x){var q=x.o-x.c,v=x.full!=null?x.full:x.net;
+      return '<div class="lvrow"><span><b>'+esc(String(x.name).split(' ')[0])+'</b> <small>'+q+' зак. на '+rub(x.sum)+(x.c?' + '+x.c+' отм.':'')+(x.last?' · посл. '+esc(x.last):'')+'</small></span>'+
+      '<span><small>'+(x.P?'цена '+rub(x.P)+' · ':'')+'рекл. '+rub(x.ad)+(q?' ('+rub(x.ad/q)+'/зак.)':'')+' · </small><b class="'+(v>0?'up':v<0?'down':'')+'">'+rub(v)+'</b></span></div>'}).join('');
     var n=[];
     if(L.src==='stat')n.push('⚠️ Лента заказов WB не ответила'+(L.why?' ('+esc(L.why)+')':'')+' — заказы взял из статистики WB, она отстаёт до 30 минут.');
     if(L.noSpend||L.spErr)n.push('⚠️ Реклама за сегодня не обновилась'+(L.spErr?': '+esc(L.spErr):'')+'.');
     if(L.adUpd>0)n.push('Статистика рекламы WB отстаёт: по списаниям потрачено на '+rub(L.adUpd)+' больше — учёл большее.');
     if(t.adOther)n.push('В рекламе есть '+rub(t.adOther)+' на кампании без этих товаров — вычтено из общей прибыли.');
     if(L.err)n.push('⚠️ Последнее обновление не прошло: '+esc(L.err));
-    n.push('Прибыль — оценка: заказы без отмен × % выкупа × прибыль с выкупа (по цене сегодняшних заказов и затратам из «Экономики») − реклама за сегодня. Точная прибыль — завтра в «Итогах за вчера».');
+    n.push(hasFull?'«Чисто осталось» — если все сегодняшние заказы выкупят: сумма заказов − комиссия, логистика, налог и себестоимость из «Экономики» − реклама за сегодня. Часть вернут, поэтому реально выйдет ближе к «с выкупом» ('+(L.items&&L.items[0]&&L.items[0].bp?'выкуп ~'+L.items[0].bp+'%':'по % выкупа')+', обратная логистика учтена). Точно — завтра в «Итогах за вчера».'
+      :'Прибыль — оценка: заказы без отмен × % выкупа × прибыль с выкупа − реклама за сегодня. Точная прибыль — завтра в «Итогах за вчера».');
     h+=n.map(function(x){return '<p class="note">'+x+'</p>'}).join('');
   }
   if(LIVE_ERR)h+='<p class="note">⚠️ Не получилось обновить: '+esc(LIVE_ERR)+'. Попробуй через минуту.</p>';
